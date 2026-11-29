@@ -157,6 +157,8 @@
         <button data-act="dot1" id="btn-dot1" title="เปิด/ปิดฟิลเตอร์จุดภาพ (มีผลเมื่อเริ่มเกมครั้งถัดไป)">จุดภาพ</button>
         <button data-act="ramprobe" id="btn-ramprobe" hidden title="ทดสอบอ่านหน่วยความจำเกม">🧪 ทดสอบ RAM</button>
         <button data-act="macro" title="ตั้งคำสั่งให้ปุ่ม M1 และ M2">ตั้งค่ามาโคร M1/M2</button>
+        <button data-act="unlockcustom" title="ปลดล็อกตัวเลือกทั้งหมดในเมนู CUSTOM (MODEL TYPE, CHARGE SPEED, RECOVER SPEED ฯลฯ)">🔓 ปลดล็อก Custom ทั้งหมด</button>
+        <button data-act="unlockchars" title="ปลดล็อกตัวละครลับทั้งหมด">🔓 ปลดล็อกตัวละครลับ</button>
         <button data-act="aspect" id="btn-aspect" title="สลับภาพเกมระหว่าง 4:3 (สัดส่วนเดิม) กับยืดเต็มจอ (ใช้ได้ตอนจอแนวนอน)">ภาพ: 4:3</button>
         <button data-act="dot2" id="btn-dot2" title="ฟิลเตอร์จุดภาพ 2 เท่า — จุดใหญ่ขึ้น (มีผลเมื่อเริ่มเกมครั้งถัดไป)">จุดภาพ 2×</button>
         <button data-act="importstate">นำเข้าสถานะเกม</button>
@@ -4967,6 +4969,28 @@ void main()
       RP.base=hits[0]; for(var z=0;z<8;z++) H[RP.base+z]=0; // คืนค่าเดิม
       return null;
     }
+    // ===== สูตรปลดล็อก (เวอร์ชัน USA) · เขียนค่า FFFF ลง RAM แล้วให้ผู้เล่นเซฟลง Memory Card เพื่อเก็บถาวร =====
+    var BR2_UNLOCK={custom:{name:'ตัวเลือก Custom ทั้งหมด',offs:[0x1C0FEC,0x1C0FEE]}, chars:{name:'ตัวละครลับทั้งหมด',offs:[0x1C0FF4]}};
+    function br2Toast(t,sub,ms){ var b=document.getElementById('br2-toast'); if(!b){ b=document.createElement('div'); b.id='br2-toast';
+        b.style.cssText='position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:70;max-width:90vw;background:rgba(10,10,14,.94);border:2px solid #c9a24b;border-radius:14px;padding:12px 18px;text-align:center;color:#ffd27a;font:700 18px system-ui;pointer-events:none;box-shadow:0 8px 30px #000a';
+        document.body.appendChild(b); }
+      b.innerHTML=''; var h=document.createElement('div'); h.textContent=t; b.appendChild(h);
+      if(sub){ var d=document.createElement('div'); d.style.cssText='font:500 14px system-ui;color:#ddd;margin-top:6px;line-height:1.5'; d.textContent=sub; b.appendChild(d); }
+      b.style.display='block'; clearTimeout(b.__t); b.__t=setTimeout(function(){ b.style.display='none'; },ms||7000); }
+    async function br2Unlock(kind){
+      var U=BR2_UNLOCK[kind]; if(!U) return;
+      if(window.__br2Viewer){ br2Toast('ใช้ได้เฉพาะเครื่องที่รันเกม (P1)'); return; }
+      if(!ng){ br2Toast('ยังไม่ได้เปิดเกม','เปิดเกมก่อน แล้วค่อยกดปลดล็อก'); return; }
+      if(RP.base<0){ br2Toast('กำลังเตรียม…','รอสักครู่',3000); var err=null;
+        for(var t=0;t<3&&RP.base<0;t++){ err=await rpFindBase(); if(RP.base<0) await new Promise(function(r){ setTimeout(r,1500); }); }
+        if(RP.base<0){ br2Toast('ปลดล็อกไม่สำเร็จ',(err||'หาตำแหน่ง RAM ไม่เจอ')+' · ให้เข้าเกมจนถึงหน้าเมนูหลักแล้วลองใหม่'); try{ log('ปลดล็อก '+U.name+' ไม่สำเร็จ: '+err,'err'); }catch(_){ } return; } }
+      // เขียนซ้ำ 3 วินาที เผื่อเกมกำลังอ่าน/เขียนค่าชุดนี้อยู่
+      var end=Date.now()+3000;
+      (function put(){ var H=rpHeap(); if(H&&RP.base>=0) U.offs.forEach(function(o){ H[RP.base+o]=0xFF; H[RP.base+o+1]=0xFF; }); if(Date.now()<end) setTimeout(put,100); })();
+      try{ log('🔓 ปลดล็อก'+U.name+'แล้ว','ok'); }catch(_){ }
+      br2Toast('🔓 ปลดล็อก'+U.name+'แล้ว','ถ้าอยู่ในหน้าเมนูอยู่ ให้ออกแล้วเข้าใหม่จะเห็นตัวเลือก · เก็บถาวร: เข้า OPTIONS → MEMORY CARD → SAVE',9000);
+    }
+    window.__br2Unlock=br2Unlock;
     async function rpSnap(fight){
       if(!ng){ rpOut('ยังไม่ได้เปิดเกม'); return; }
       if(RP.base<0){ rpOut('กำลังหาตำแหน่ง RAM…'); var e=await rpFindBase(); if(e){ rpOut('❌ '+e); return; } }
@@ -6308,6 +6332,8 @@ void main()
         else if(act==='dot2'){ setDotMode(2); }
         else if(act==='aspect'){ br2ToggleAspect(); }
         else if(act==='macro'){ br2MacroOpen(); }
+        else if(act==='unlockcustom'){ br2Unlock('custom'); }
+        else if(act==='unlockchars'){ br2Unlock('chars'); }
         else if(act==='ramprobe'){ br2RamProbeOpen(); }
         else if(act==='hd'){ toggleHd(); }
         else if(act==='disc'){ if(isMulti&&discs.length>1){ await swapDisc((curDiscIndex+1)%discs.length); } }
