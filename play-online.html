@@ -5333,20 +5333,13 @@ void main()
       for(var i=0;i<toks.length;i++){
         var raw=toks[i], T=raw.toUpperCase();
         var mw=T.match(/^(?:W|รอ)(\d{1,3})$/);
-        if(mw){ var n=Math.min(500,+mw[1]); if(steps.length){ steps[steps.length-1].w+=n; steps[steps.length-1].wx=1; } else steps.push({b:[],h:0,w:n,wx:1}); continue; }
+        if(mw){ var n=Math.min(500,+mw[1]); if(steps.length) steps[steps.length-1].w+=n; else steps.push({b:[],h:0,w:n}); continue; }
         var hold=3, mh=T.match(/^(.+?)[:：](\d{1,3})$/); if(mh){ T=mh[1]; hold=Math.max(1,Math.min(300,+mh[2])); }
         var parts=T.split('+'), b=[];
         for(var j=0;j<parts.length;j++){ var m=MACRO_MAP[parts[j]]; if(!m) return {err:'ไม่รู้จักคำสั่ง "'+raw+'"'}; m.forEach(function(x){ if(b.indexOf(x)<0) b.push(x); }); }
         steps.push({b:b,h:hold,w:2});
       }
       if(steps.length>60) return {err:'คำสั่งยาวเกินไป (สูงสุด 60 จังหวะ)'};
-      // หมุนคันโยกต่อเนื่อง: ทิศ → ทิศอื่น ไม่ปล่อยกลับตรงกลางระหว่างจังหวะ (เช่น ↓ ↙ ←+○ = หมุนครึ่งวงแบบคนกดจริง)
-      // ถ้าปล่อยกลับตรงกลาง 2 เฟรม เกมจะนับเป็นการกดทิศใหม่ ท่าหมุนจึงไม่ออก · ถ้าใส่ w เอง จะเว้นตามที่สั่ง
-      var DIR={up:1,down:1,left:1,right:1};
-      for(var k=0;k+1<steps.length;k++){ var A=steps[k], B=steps[k+1];
-        var da=A.b.filter(function(x){ return DIR[x]; }).sort().join(), db=B.b.filter(function(x){ return DIR[x]; }).sort().join();
-        // ทิศเดียวกันซ้ำ (เช่น ↓ ↓) = ตั้งใจกดย้ำ → ยังเว้นตรงกลางตามเดิม
-        if(!A.wx&&da&&db&&da!==db) A.w=0; }
       return {steps:steps};
     }
     var br2MacroBusy={}, br2MacroStopFn={}, br2MacroCur={};
